@@ -35,6 +35,7 @@ export default {
     { id: "nvidia/riva-translate-4b-instruct-v2", name: "Riva Translate 4B v2" },
     { id: "meta/llama-3.3-70b-instruct", name: "Llama 3.3 70B Instruct" },
     { id: "minimaxai/minimax-m3", name: "MiniMax M3" },
+    { id: "minimaxai/minimax-m3.1-flash", name: "MiniMax M3.1 Flash" },
     { id: "z-ai/glm-5.2", name: "GLM 5.2" },
     { id: "deepseek-ai/deepseek-v4-flash-0731", name: "DeepSeek V4 Flash" },
     { id: "moonshotai/kimi-k2.6", name: "Kimi K2.6" },
