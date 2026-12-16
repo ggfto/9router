@@ -20,8 +20,11 @@ import {
   refreshWindsurfToken,
   refreshMiniMaxCodeToken,
   refreshNousToken,
+  refreshOpencodeToken,
+  refreshChatgptToken,
   classifyOAuthRefreshError,
 } from "./tokenRefresh/providers.js";
+import { refreshGoogleAiPlanToken } from "./googleAiPlanAuth.js";
 
 // Re-export all provider refresh functions (preserves public API for all consumers)
 export {
@@ -42,6 +45,8 @@ export {
   refreshWindsurfToken,
   refreshMiniMaxCodeToken,
   refreshNousToken,
+  refreshOpencodeToken,
+  refreshChatgptToken,
   classifyOAuthRefreshError,
 };
 
@@ -143,8 +148,13 @@ function vertexRefreshHandler(c, log, proxyOptions = null) {
 const REFRESH_HANDLERS = {
   "gemini-cli": (c, log, px) => refreshGoogleToken(c.refreshToken, PROVIDERS["gemini-cli"].clientId, PROVIDERS["gemini-cli"].clientSecret, log, px),
   antigravity: (c, log, px) => refreshGoogleToken(c.refreshToken, PROVIDERS.antigravity.clientId, PROVIDERS.antigravity.clientSecret, log, px),
+  // DPoP-bound grant: the proof key lives in providerSpecificData.dpopJwk.
+  // Plain-fetch handlers run inside the ambient proxy context (fork): the
+  // patched global fetch routes them through the connection's proxy pool.
+  "google-ai-plan": (c, log, px) => runWithProxyOptions(px, () => refreshGoogleAiPlanToken(c, log)),
   claude: (c, log, px) => refreshClaudeOAuthToken(c.refreshToken, log, px),
   codex: (c, log, px) => refreshCodexToken(c.refreshToken, log, px),
+  chatgpt: (c, log, px) => runWithProxyOptions(px, () => refreshChatgptToken(c, log)),
   iflow: (c, log, px) => refreshIflowToken(c.refreshToken, log, px),
   github: (c, log, px) => refreshGitHubToken(c.refreshToken, log, px),
   kiro: (c, log, px) => refreshKiroToken(c.refreshToken, c.providerSpecificData, log, px),
@@ -169,6 +179,9 @@ const REFRESH_HANDLERS = {
   "minimax-code-global": (c, log, px) => refreshMiniMaxCodeToken("minimax-code-global", c.refreshToken, log, px),
   // Nous (upstream v0.5.104) usa fetch puro: o contexto ambiente leva o proxy da conexao
   nous: (c, log, px) => runWithProxyOptions(px, () => refreshNousToken(c.refreshToken, log)),
+  // Go and Zen share the OpenCode Console device grant + token pair (fetch puro: proxy via contexto ambiente).
+  "opencode-go": (c, log, px) => runWithProxyOptions(px, () => refreshOpencodeToken(c.refreshToken, log)),
+  "opencode-zen": (c, log, px) => runWithProxyOptions(px, () => refreshOpencodeToken(c.refreshToken, log)),
   vertex: vertexRefreshHandler,
   "vertex-partner": vertexRefreshHandler
 };
