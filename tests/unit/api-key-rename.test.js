@@ -1,18 +1,29 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { NextRequest } from "next/server";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const originalDataDir = process.env.DATA_DIR;
 let tempDir;
+let authToken;
 let PUT;
 let createApiKey;
 let getApiKeyById;
 
+async function resetDbAdapter() {
+  const state = globalThis._dbAdapter;
+  if (state?.initPromise) {
+    try { await state.initPromise; } catch {}
+  }
+  try { state?.instance?.close?.(); } catch {}
+  globalThis._dbAdapter = { instance: null, initPromise: null, logged: false };
+}
+
 function put(id, body) {
-  const request = new Request(`https://9router.local/api/keys/${id}`, {
+  const request = new NextRequest(`https://9router.local/api/keys/${id}`, {
     method: "PUT",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", cookie: `auth_token=${authToken}` },
     body: JSON.stringify(body),
   });
   return PUT(request, { params: Promise.resolve({ id }) });
@@ -20,25 +31,18 @@ function put(id, body) {
 
 describe("PUT /api/keys/[id] rename", () => {
   beforeEach(async () => {
+    await resetDbAdapter();
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "9router-key-rename-"));
     process.env.DATA_DIR = tempDir;
     vi.resetModules();
-    vi.doMock("next/server", () => ({
-      NextResponse: {
-        json(body, init = {}) {
-          return new Response(JSON.stringify(body), {
-            status: init.status || 200,
-            headers: { "Content-Type": "application/json" },
-          });
-        },
-      },
-    }));
+    const { createDashboardAuthToken } = await import("@/lib/auth/dashboardSession");
+    authToken = await createDashboardAuthToken();
     ({ PUT } = await import("@/app/api/keys/[id]/route.js"));
     ({ createApiKey, getApiKeyById } = await import("@/lib/db/index.js"));
   });
 
-  afterEach(() => {
-    vi.doUnmock("next/server");
+  afterEach(async () => {
+    await resetDbAdapter();
     if (originalDataDir === undefined) delete process.env.DATA_DIR;
     else process.env.DATA_DIR = originalDataDir;
     try { fs.rmSync(tempDir, { recursive: true, force: true }); } catch { /* Windows keeps the SQLite file open */ }
